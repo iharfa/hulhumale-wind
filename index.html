@@ -144,7 +144,7 @@ dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
 <p><b>Screening only.</b> This is a 2D street-level slice: air cannot pass over roofs, so channelling between blocks is overstated and wakes run long; shelter deep inside the blocks is probably overstated too. A weak pull toward the open-sea wind stands in for air mixing down from above the roofs, and the domain edges relax to it.</p>
 <p>Not for structural design. Follow the Maldives Meteorological Service and NDMA for warnings and safety decisions.</p>
 </section>
-<p class="foot">Engine: D2Q9 lattice-Boltzmann with Smagorinsky turbulence on your GPU, 6 m cells, buildings as solid walls; colours are a running time-average. Gust = local speed-up × forecast gust. Buildings: <a href="https://hml-bua.vercel.app/">hml-bua</a> footprints, heights from a Jan 2026 drone survey.</p>
+<p class="foot">The wind simulation runs on your device, with buildings as solid walls. Colours show the average wind over the last few seconds. Street gust = how much each spot speeds up or shelters the wind × the forecast gust.</p>
 </aside>
 </div>
 <script src="forecast.js"></script>
