@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hulhumalé storm wind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
+<style>
+/* VOICE work: a storm-prep screening tool for a Maldivian NGO, calm and exact
+   IDEA a harbour master's wind board: the island model is the board, the panel is the instrument card
+   PICTURE the live 3D island with wind streaming through its streets, coloured by speed or gust hazard
+   COLOUR deep lagoon sea #0b3b47 as the map ground, white/ink panel, hazard bands as the only loud colour
+   TYPE Space Grotesk for title and readouts, Inter for text
+   LAYOUT laptop: map fills left, 360px instrument panel right; phone: map 60% tall, panel stacked below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1c22);--ink:light-dark(#0a1f26,#e9f3f5);--mute:light-dark(#4b6168,#9db4ba);--line:light-dark(#d5e1e4,#21414a);--sea:#0b3b47;--chip:light-dark(#eef5f6,#11303a);--acc:#0e8a96}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 390px;height:100%}
+#map{position:relative;background:var(--sea);height:100%}
+.panel{overflow-y:auto;padding:20px 20px 28px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:18px}
+h1{font:700 30px/1.05 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{color:var(--mute);margin:6px 0 0;font-size:14px}
+h2{font:600 13px/1.3 Inter,system-ui,sans-serif;color:var(--mute);margin:0 0 8px}
+.dirrow{display:grid;grid-template-columns:112px minmax(0,1fr);gap:14px;align-items:center}
+#dial{width:112px;height:112px;touch-action:none;cursor:grab;display:block}
+#dial text{font:600 11px Inter,sans-serif;fill:var(--mute)}
+.big{font:700 34px/1 "Space Grotesk",sans-serif;white-space:nowrap}
+.big small{font-size:15px;color:var(--mute);font-weight:500}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc);margin:0}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;color:var(--mute)}
+input[type=number]{width:100%;font:600 16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button,.btn{font:600 14px Inter,sans-serif;min-height:44px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--chip)}
+.btn:hover{border-color:var(--acc)}
+.leg{display:grid;gap:3px;font-size:13px}
+.leg div{display:grid;grid-template-columns:22px 74px minmax(0,1fr);gap:8px;align-items:center}
+.leg i{height:14px;border-radius:3px}
+.ramp{height:14px;border-radius:3px}
+.rampl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.read{background:var(--chip);border-radius:10px;padding:12px 14px;font-size:14px}
+.read b{font:700 22px "Space Grotesk",sans-serif;white-space:nowrap}
+.warn{border-left:3px solid #e53e3e;padding:2px 0 2px 12px;font-size:13.5px;color:var(--ink)}
+.warn p{margin:0 0 6px}
+.foot{font-size:12.5px;color:var(--mute)}
+.foot a{color:inherit}
+.fc{display:grid;gap:8px}
+select{width:100%;font:600 16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.chart{position:relative;height:150px}
+#chart{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:ew-resize}
+#chart text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.trow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.trow .btn{min-width:72px}
+.when{margin:0;font:700 18px/1.25 "Space Grotesk",sans-serif}
+.when small{display:block;font:13px Inter,sans-serif;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-weight:600;color:var(--mute);text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:5px 6px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--chip)}
+tbody tr.on{background:var(--chip);font-weight:600}
+tbody tr.on td:first-child{box-shadow:inset 3px 0 var(--acc)}
+#status{position:absolute;left:12px;top:12px;z-index:2;background:rgba(6,30,36,.82);color:#e9f3f5;font:13px Inter,sans-serif;padding:7px 11px;border-radius:8px;max-width:calc(100% - 24px)}
+.maplibregl-popup-content{font:13px/1.45 Inter,sans-serif;color:#0a1f26;padding:10px 12px}
+.maplibregl-popup-content b{font-size:15px}
+@media(max-width:760px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);height:auto}#map{height:60svh}.panel{border-left:0;padding:18px 16px 28px}h1{font-size:26px}}
+dialog{max-width:min(520px,calc(100% - 32px));border:0;border-radius:14px;padding:24px;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.45)}
+dialog::backdrop{background:rgba(4,20,26,.72)}
+dialog h2{font:700 24px/1.1 "Space Grotesk",sans-serif;color:var(--ink);margin:0 0 12px}
+dialog p{margin:0 0 10px;font-size:15.5px}
+dialog .worst{font:700 18px/1.3 "Space Grotesk",sans-serif;color:#e53e3e;margin:14px 0 16px}
+dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
+</style>
+</head>
+<body>
+<dialog id="intro" aria-labelledby="introT">
+<h2 id="introT">This is a simulation</h2>
+<p>This tool simulates how storm winds forecast for 8–12 December 2026 may move through Hulhumalé's streets, so that people can prepare for weather impacts.</p>
+<p>All areas will be impacted. How severe it is may depend on where you live: open edges, corners and gaps between buildings can be much windier than sheltered spots.</p>
+<p>It is a simplified model, not an official warning. Forecasts change; follow the Maldives Meteorological Service and NDMA.</p>
+<p class="worst">Prepare for the worst.</p>
+<button class="btn" id="introOk" type="button" autofocus>I understand</button>
+</dialog>
+<div class="app">
+<div id="map"><div id="status">Loading building footprints…</div></div>
+<aside class="panel">
+<div>
+<h1>Street-level wind in Hulhumalé</h1>
+<p class="sub">Live 2D wind solver around 1,030 measured buildings, driven by hourly forecasts for 8–12 Dec 2026 from eight global weather models.</p>
+</div>
+<section class="fc">
+<label for="model">Weather model</label>
+<select id="model"></select>
+<div class="chart"><svg id="chart" aria-label="Forecast wind and gust, 8 to 12 Dec"></svg></div>
+<div class="trow"><button class="btn" id="play" type="button" aria-pressed="false">Play</button><input type="range" id="hour" min="0" max="119" step="1" value="0" aria-label="Forecast hour"></div>
+<p class="when" id="when"></p>
+<div class="scroll"><table id="tbl"><thead><tr><th>Model, this hour</th><th>From</th><th>Mean</th><th>Gust</th></tr></thead><tbody></tbody></table></div>
+<p class="foot" id="fcnote"></p>
+</section>
+<section>
+<h2>Wind from</h2>
+<div class="dirrow">
+<svg id="dial" viewBox="-60 -60 120 120" role="img" aria-label="Wind direction dial">
+<circle r="52" fill="var(--chip)" stroke="var(--line)"/>
+<text y="-40" text-anchor="middle" dominant-baseline="middle">N</text><text x="41" text-anchor="middle" dominant-baseline="middle">E</text><text y="41" text-anchor="middle" dominant-baseline="middle">S</text><text x="-41" text-anchor="middle" dominant-baseline="middle">W</text>
+<g id="arrow"><line x1="0" y1="-34" x2="0" y2="26" stroke="var(--acc)" stroke-width="5" stroke-linecap="round"/><path d="M0 36 L-10 20 L10 20Z" fill="var(--acc)"/><circle cy="-34" r="5" fill="var(--acc)"/></g>
+</svg>
+<div><div class="big" id="dirtxt">65° <small>ENE</small></div>
+<input type="range" id="dir" min="0" max="360" step="1" value="65" aria-label="Wind direction, degrees from"></div>
+</div>
+</section>
+<section class="nums">
+<label for="spd">Sustained, m/s<input type="number" id="spd" min="1" max="80" step="0.5" value="14"></label>
+<label for="gst">Gust, m/s<input type="number" id="gst" min="1" max="100" step="0.5" value="21"></label>
+</section>
+<button class="btn" id="reset" type="button">Jump to this model's peak gust</button>
+<section>
+<h2>Colour shows</h2>
+<div class="seg" role="group" aria-label="Colour layer">
+<button type="button" id="mGust" aria-pressed="true">Gust hazard</button>
+<button type="button" id="mRatio" aria-pressed="false">Speed-up ratio</button>
+</div>
+</section>
+<section id="legend" class="leg" aria-live="polite"></section>
+<section class="read" id="read">Click anywhere on the map to read the local wind speed and gust.</section>
+<section class="warn">
+<p><b>Screening only.</b> This is a 2D street-level slice: air cannot pass over roofs, so channelling between blocks is overstated and wakes run long; shelter deep inside the blocks is probably overstated too. A weak pull toward the open-sea wind stands in for air mixing down from above the roofs, and the domain edges relax to it.</p>
+<p>Not for structural design. Follow the Maldives Meteorological Service and NDMA for warnings and safety decisions.</p>
+</section>
+<p class="foot">Engine: D2Q9 lattice-Boltzmann with Smagorinsky turbulence on your GPU, 6 m cells, buildings as solid walls; colours are a running time-average. Gust = local speed-up × forecast gust. Buildings: <a href="https://hml-bua.vercel.app/">hml-bua</a> footprints, heights from a Jan 2026 drone survey.</p>
+</aside>
+</div>
+<script src="forecast.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const DX = 6, PAD = 40, SPONGE = 24, U0 = 0.08, SCALE = 2, NPART = 2600;
+const st = {dir: 65, U: 14, G: 21, mode: 'gust'};
+const BANDS = [[6, '#2b6cb0', 'Light to fresh'], [10, '#48bb78', 'Strong, noticeable'], [15, '#ecc94b', 'Hard to use umbrellas'], [20, '#ed8936', 'Hard to walk, debris moves'], [25, '#e53e3e', 'Unsafe for anyone'], [1e9, '#702459', 'Dangerous, flying objects']];
+const COMPASS = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
+const lat0 = 4.215, lon0 = 73.54, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110574;
+const status = t => { $('status').textContent = t; };
+const band = g => BANDS.findIndex(b => g < b[0]);
+function turbo(x) {
+  const v = [1, x, x * x, x * x * x, x ** 4, x ** 5];
+  const k = [[0.13572138, 4.6153926, -42.66032258, 132.13108234, -152.94239396, 59.28637943], [0.09140261, 2.19418839, 4.84296658, -14.18503333, 4.27729857, 2.82956604], [0.1066733, 12.64194608, -60.58204836, 110.36276771, -89.90310912, 27.34824973]];
+  return 'rgb(' + k.map(c => Math.round(255 * Math.min(1, Math.max(0, c.reduce((s, ci, i) => s + ci * v[i], 0))))).join(',') + ')';
+}
+
+function legend() {
+  const L = $('legend');
+  if (st.mode === 'gust') {
+    L.innerHTML = '<h2>Street-level gust, m/s</h2>' + BANDS.map((b, i) => `<div><i style="background:${b[1]}"></i><span>${i ? BANDS[i - 1][0] : 0}${b[0] < 1e8 ? '–' + b[0] : '+'}</span><span>${b[2]}</span></div>`).join('');
+  } else {
+    L.innerHTML = '<h2>Time-mean speed ÷ open-sea wind</h2><div class="ramp" style="background:linear-gradient(90deg,' + Array.from({length: 11}, (_, i) => turbo(i / 10)).join(',') + ')"></div><div class="rampl"><span>0 sheltered</span><span>1.6+ speed-up</span></div><p class="foot" style="margin:4px 0 0">Green to yellow is about 1.0, the same as the open sea.</p>';
+  }
+}
+
+function setDir(d) {
+  st.dir = ((Math.round(d) % 360) + 360) % 360;
+  $('dir').value = st.dir;
+  $('dirtxt').innerHTML = `${st.dir}° <small>${COMPASS[Math.round(st.dir / 22.5) % 16]}</small>`;
+  // arrow drawn from the upwind side, pointing where the air goes
+  $('arrow').setAttribute('transform', `rotate(${st.dir + 180})`);
+  if (sim) sim.setU(); updateRead();
+}
+
+// ---------- WebGL2 lattice-Boltzmann ----------
+const VS = `#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+const COMMON = `#version 300 es
+precision highp float;precision highp int;
+const ivec2 E[9]=ivec2[9](ivec2(0,0),ivec2(1,0),ivec2(0,1),ivec2(-1,0),ivec2(0,-1),ivec2(1,1),ivec2(-1,1),ivec2(-1,-1),ivec2(1,-1));
+const int O[9]=int[9](0,3,4,1,2,7,8,5,6);
+const float W[9]=float[9](4./9.,1./9.,1./9.,1./9.,1./9.,1./36.,1./36.,1./36.,1./36.);
+float feq(int i,float r,vec2 u){float cu=3.*dot(vec2(E[i]),u);return W[i]*r*(1.+cu+.5*cu*cu-1.5*dot(u,u));}
+`;
+const STEP = COMMON + `
+uniform highp sampler2D A,B,C;uniform highp sampler2D S;
+uniform vec2 U;uniform float tau0,cs,init,spw;uniform ivec2 N;
+layout(location=0) out vec4 oA;layout(location=1) out vec4 oB;layout(location=2) out vec4 oC;
+float gf(ivec2 p,int i){return i<4?texelFetch(A,p,0)[i]:(i<8?texelFetch(B,p,0)[i-4]:texelFetch(C,p,0).x);}
+bool solid(ivec2 p){return texelFetch(S,p,0).r>.5;}
+void main(){
+ ivec2 p=ivec2(gl_FragCoord.xy);float f[9];bool s=solid(p);
+ if(init>.5||s){for(int i=0;i<9;i++)f[i]=feq(i,1.,s?vec2(0):U);}
+ else{
+  for(int i=0;i<9;i++){ivec2 q=p-E[i];
+   if(any(lessThan(q,ivec2(0)))||any(greaterThanEqual(q,N)))f[i]=feq(i,1.,U);
+   else if(solid(q))f[i]=gf(p,O[i]);   // half-way bounce-back off building walls
+   else f[i]=gf(q,i);}
+  float r=0.;vec2 m=vec2(0);
+  for(int i=0;i<9;i++){r+=f[i];m+=vec2(E[i])*f[i];}
+  vec2 u=m/r;float l=length(u);if(l>.3)u*=.3/l;
+  float fe[9];float pxx=0.,pyy=0.,pxy=0.;
+  for(int i=0;i<9;i++){fe[i]=feq(i,r,u);float d=f[i]-fe[i];vec2 c=vec2(E[i]);pxx+=c.x*c.x*d;pyy+=c.y*c.y*d;pxy+=c.x*c.y*d;}
+  float Q=sqrt(pxx*pxx+pyy*pyy+2.*pxy*pxy);
+  float tau=.5*(tau0+sqrt(tau0*tau0+18.*cs*cs*Q/r));   // Smagorinsky eddy viscosity
+  float d=float(min(min(p.x,p.y),min(N.x-1-p.x,N.y-1-p.y)));
+  float sg=clamp(1.-d/spw,0.,1.);sg=sg*sg*.3;          // sponge: edges relax to the open-sea wind
+  sg=max(sg,.006);   // weak pull everywhere: stands in for air mixing down from above roof level (wake recovers in ~100 m)
+  for(int i=0;i<9;i++){f[i]-=(f[i]-fe[i])/tau;f[i]=mix(f[i],feq(i,1.,U),sg);}
+  if(!(r>.2&&r<5.))for(int i=0;i<9;i++)f[i]=feq(i,1.,U);
+ }
+ oA=vec4(f[0],f[1],f[2],f[3]);oB=vec4(f[4],f[5],f[6],f[7]);oC=vec4(f[8],0,0,1);
+}`;
+const AVG = COMMON + `
+uniform highp sampler2D A,B,C,P;uniform float a;out vec4 o;
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);vec4 x=texelFetch(A,p,0),y=texelFetch(B,p,0);float z=texelFetch(C,p,0).x;
+ float r=x.x+x.y+x.z+x.w+y.x+y.y+y.z+y.w+z;
+ vec2 u=vec2(x.y-x.w+y.y-y.z-y.w+z,x.z-y.x+y.y+y.z-y.w-z)/r;
+ o=mix(texelFetch(P,p,0),vec4(u,length(u),1),a);}`;
+const SHOW = COMMON + `
+uniform highp sampler2D V,S;uniform float u0,G,mode;out vec4 o;
+vec3 turbo(float x){const vec4 kr=vec4(.13572138,4.6153926,-42.66032258,132.13108234);const vec2 kr2=vec2(-152.94239396,59.28637943);
+ const vec4 kg=vec4(.09140261,2.19418839,4.84296658,-14.18503333);const vec2 kg2=vec2(4.27729857,2.82956604);
+ const vec4 kb=vec4(.1066733,12.64194608,-60.58204836,110.36276771);const vec2 kb2=vec2(-89.90310912,27.34824973);
+ vec4 v=vec4(1.,x,x*x,x*x*x);vec2 v2=v.zw*v.z;return clamp(vec3(dot(v,kr)+dot(v2,kr2),dot(v,kg)+dot(v2,kg2),dot(v,kb)+dot(v2,kb2)),0.,1.);}
+void main(){ivec2 p=ivec2(gl_FragCoord.xy);
+ if(texelFetch(S,p,0).r>.5){o=vec4(0);return;}
+ float rt=texelFetch(V,p,0).z/u0;vec3 c;
+ if(mode<.5)c=turbo(clamp(rt/1.6,0.,1.));
+ else{float g=rt*G;c=g<6.?vec3(.169,.424,.69):g<10.?vec3(.282,.733,.471):g<15.?vec3(.925,.788,.294):g<20.?vec3(.929,.537,.212):g<25.?vec3(.898,.243,.243):vec3(.439,.141,.349);}
+ o=vec4(c*.85,.85);}`;
+
+let sim = null;
+function makeSim(NX, NY, solid) {
+  const glc = document.createElement('canvas'); glc.width = NX; glc.height = NY;
+  const gl = glc.getContext('webgl2', {preserveDrawingBuffer: true, antialias: false, depth: false});
+  if (!gl || !gl.getExtension('EXT_color_buffer_float')) throw new Error('This browser has no WebGL2 float rendering, so the live solver cannot run. Try desktop Chrome, Edge or Firefox.');
+  const prog = fs => {
+    const p = gl.createProgram();
+    [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]].forEach(([t, src]) => {
+      const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    });
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
+    return {p, u};
+  };
+  const tex = (ifmt, fmt, type, data) => {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, NX, NY, 0, fmt, type, data);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return t;
+  };
+  const fbo = ts => {
+    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    ts.forEach((t, k) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, gl.TEXTURE_2D, t, 0));
+    gl.drawBuffers(ts.map((_, k) => gl.COLOR_ATTACHMENT0 + k));
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Float framebuffer not supported');
+    return fb;
+  };
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const S = tex(gl.R8, gl.RED, gl.UNSIGNED_BYTE, solid);
+  const F = [0, 1].map(() => [0, 1, 2].map(() => tex(gl.RGBA32F, gl.RGBA, gl.FLOAT, null)));
+  const FB = F.map(fbo);
+  const Vt = [0, 1].map(() => tex(gl.RGBA32F, gl.RGBA, gl.FLOAT, null));
+  const VB = Vt.map(t => fbo([t]));
+  const pS = prog(STEP), pA = prog(AVG), pV = prog(SHOW);
+  const bind = list => list.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+  let cur = 0, vc = 0, U = [0, 0];
+  const vbuf = new Float32Array(NX * NY * 4);
+  gl.viewport(0, 0, NX, NY);
+  function run(n, init) {
+    gl.useProgram(pS.p);
+    ['A', 'B', 'C', 'S'].forEach((k, i) => gl.uniform1i(pS.u[k], i));
+    gl.uniform2f(pS.u.U, U[0], U[1]); gl.uniform1f(pS.u.tau0, 0.505); gl.uniform1f(pS.u.cs, 0.2);
+    gl.uniform1f(pS.u.spw, SPONGE); gl.uniform2i(pS.u.N, NX, NY); gl.uniform1f(pS.u.init, init ? 1 : 0);
+    for (let k = 0; k < n; k++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, FB[1 - cur]); bind([...F[cur], S]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); cur = 1 - cur;
+    }
+  }
+  function average(a) {
+    gl.useProgram(pA.p); ['A', 'B', 'C', 'P'].forEach((k, i) => gl.uniform1i(pA.u[k], i));
+    gl.uniform1f(pA.u.a, a);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, VB[1 - vc]); bind([...F[cur], Vt[vc]]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); vc = 1 - vc;
+  }
+  const api = {
+    glc, NX, NY, vbuf, steps: 0,
+    setU() { const t = (st.dir + 180) * Math.PI / 180; U = [U0 * Math.sin(t), U0 * Math.cos(t)]; },
+    tick(n) { run(n, false); api.steps += n; average(0.025); },
+    draw() {
+      gl.useProgram(pV.p); gl.uniform1i(pV.u.V, 0); gl.uniform1i(pV.u.S, 1);
+      gl.uniform1f(pV.u.u0, U0); gl.uniform1f(pV.u.G, st.G); gl.uniform1f(pV.u.mode, st.mode === 'gust' ? 1 : 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); bind([Vt[vc], S]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+    read() { gl.bindFramebuffer(gl.FRAMEBUFFER, VB[vc]); gl.readPixels(0, 0, NX, NY, gl.RGBA, gl.FLOAT, vbuf); }
+  };
+  api.setU(); run(1, true); run(1, true);
+  for (let k = 0; k < 2; k++) average(1);
+  api.read();
+  return api;
+}
+
+// ---------- page ----------
+let grid = null, read = null;
+function updateRead() {
+  if (!read || !grid || !sim) return;
+  const {i, j} = read; const k = j * grid.NX + i;
+  let html;
+  if (grid.solid[k]) html = 'Inside a building footprint.';
+  else {
+    const r = sim.vbuf[k * 4 + 2] / U0, s = r * st.U, g = r * st.G, b = BANDS[band(g)];
+    html = `<b>${s.toFixed(1)} m/s</b> mean, <b>${g.toFixed(1)} m/s</b> gust<br>${r.toFixed(2)}× the open-sea wind · ${b[2].toLowerCase()}`;
+  }
+  $('read').innerHTML = html;
+  if (read.popup) read.popup.setHTML(html);
+}
+
+async function loadGeo() {
+  const res = await fetch('footprints.geojson');
+  if (!res.ok) throw new Error('Could not load footprints (' + res.status + ')');
+  const rd = res.body.getReader(); const parts = []; let got = 0;
+  for (;;) {
+    const {done, value} = await rd.read(); if (done) break;
+    parts.push(value); got += value.length; status(`Loading building footprints… ${(got / 1e6).toFixed(1)} MB`);
+  }
+  return JSON.parse(await new Blob(parts).text());
+}
+
+function rasterise(geo) {
+  let e1 = 1e9, e2 = -1e9, n1 = 1e9, n2 = -1e9;
+  const rings = geo.features.map(f => f.geometry.coordinates[0].map(([lo, la]) => { const e = (lo - lon0) * kx, n = (la - lat0) * ky; e1 = Math.min(e1, e); e2 = Math.max(e2, e); n1 = Math.min(n1, n); n2 = Math.max(n2, n); return [e, n]; }));
+  const e0 = e1 - PAD * DX, n0 = n1 - PAD * DX;
+  const NX = Math.ceil((e2 - e1) / DX) + 2 * PAD, NY = Math.ceil((n2 - n1) / DX) + 2 * PAD;
+  const cv = document.createElement('canvas'); cv.width = NX; cv.height = NY;
+  const c = cv.getContext('2d', {willReadFrequently: true}); c.fillStyle = '#fff';
+  for (const r of rings) { c.beginPath(); r.forEach(([e, n], k) => c[k ? 'lineTo' : 'moveTo']((e - e0) / DX, NY - (n - n0) / DX)); c.fill(); }
+  const px = c.getImageData(0, 0, NX, NY).data, solid = new Uint8Array(NX * NY);
+  let cnt = 0;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) if (px[((NY - 1 - j) * NX + i) * 4] > 127) { solid[j * NX + i] = 255; cnt++; }
+  console.assert(cnt / (NX * NY) > 0.01 && cnt / (NX * NY) < 0.3, 'rasterisation looks wrong', cnt / (NX * NY));
+  const lon = e => lon0 + e / kx, lat = n => lat0 + n / ky;
+  return {NX, NY, solid, corners: [[lon(e0), lat(n0 + NY * DX)], [lon(e0 + NX * DX), lat(n0 + NY * DX)], [lon(e0 + NX * DX), lat(n0)], [lon(e0), lat(n0)]]};
+}
+
+function particles(disp) {
+  const {NX, NY, solid} = grid, W = disp.width, H = disp.height;
+  const trail = document.createElement('canvas'); trail.width = W; trail.height = H;
+  const tc = trail.getContext('2d'), dc = disp.getContext('2d');
+  const P = new Float32Array(NPART * 3);
+  const spawn = k => { let i, j; do { i = Math.random() * NX; j = Math.random() * NY; } while (solid[(j | 0) * NX + (i | 0)]); P[k * 3] = i; P[k * 3 + 1] = j; P[k * 3 + 2] = 40 + Math.random() * 120; };
+  for (let k = 0; k < NPART; k++) spawn(k);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return () => {
+    tc.globalCompositeOperation = 'destination-out'; tc.fillStyle = 'rgba(0,0,0,0.13)'; tc.fillRect(0, 0, W, H);
+    tc.globalCompositeOperation = 'source-over'; tc.strokeStyle = 'rgba(255,255,255,0.9)'; tc.lineWidth = 1.8; tc.beginPath();
+    const v = sim.vbuf, sp = reduce ? 0 : 0.5 / U0;
+    for (let k = 0; k < NPART; k++) {
+      const x = P[k * 3], y = P[k * 3 + 1], c = (y | 0) * NX + (x | 0);
+      const nx = x + v[c * 4] * sp, ny = y + v[c * 4 + 1] * sp;
+      if (--P[k * 3 + 2] < 0 || nx < 0 || ny < 0 || nx >= NX || ny >= NY || solid[(ny | 0) * NX + (nx | 0)]) { spawn(k); continue; }
+      tc.moveTo(x * SCALE, (NY - y) * SCALE); tc.lineTo(nx * SCALE, (NY - ny) * SCALE);
+      P[k * 3] = nx; P[k * 3 + 1] = ny;
+    }
+    tc.stroke();
+    dc.clearRect(0, 0, W, H); dc.imageSmoothingEnabled = true;
+    dc.drawImage(sim.glc, 0, 0, W, H); dc.drawImage(trail, 0, 0);
+  };
+}
+
+async function start() {
+  legend(); setDir(st.dir);
+  const map = new maplibregl.Map({
+    container: 'map', center: [73.543, 4.219], zoom: 14, pitch: 50, bearing: -20, antialias: true, attributionControl: false,
+    style: {version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': '#0b3b47'}}]}
+  });
+  map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'top-right');
+  const [geo] = await Promise.all([loadGeo(), new Promise(r => map.on('load', r))]);
+  status('Building the wind grid…');
+  grid = rasterise(geo);
+  map.fitBounds([grid.corners[3], grid.corners[1]], {padding: 20, pitch: 50, bearing: -20, duration: 0});
+  map.addSource('b', {type: 'geojson', data: geo});
+  try { sim = makeSim(grid.NX, grid.NY, grid.solid); } catch (err) {
+    map.addLayer({id: 'bld', type: 'fill-extrusion', source: 'b', paint: {'fill-extrusion-color': '#e9e5dc', 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0.92}});
+    status(err.message); console.error(err); return;
+  }
+  const disp = document.createElement('canvas'); disp.width = grid.NX * SCALE; disp.height = grid.NY * SCALE;
+  const paint = particles(disp);
+  map.addSource('wind', {type: 'canvas', canvas: disp, coordinates: grid.corners, animate: true});
+  map.addLayer({id: 'wind', type: 'raster', source: 'wind', paint: {'raster-opacity': 0.92, 'raster-fade-duration': 0, 'raster-resampling': 'linear'}});
+  map.addLayer({id: 'bld', type: 'fill-extrusion', source: 'b', paint: {'fill-extrusion-color': ['interpolate', ['linear'], ['get', 'h'], 3, '#f2efe8', 30, '#d9d3c6', 70, '#bfb6a4'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': 0.9}});
+  map.getCanvas().style.cursor = 'crosshair';
+  map.on('click', e => {
+    const [a, b, , d] = grid.corners;
+    const i = Math.floor((e.lngLat.lng - a[0]) / (b[0] - a[0]) * grid.NX), j = Math.floor((e.lngLat.lat - d[1]) / (a[1] - d[1]) * grid.NY);
+    if (i < 0 || j < 0 || i >= grid.NX || j >= grid.NY) return;
+    if (read && read.popup) read.popup.remove();
+    read = {i, j, popup: new maplibregl.Popup({closeButton: true, maxWidth: '260px'}).setLngLat(e.lngLat).addTo(map)};
+    updateRead();
+  });
+  let n = 12, last = performance.now(), frame = 0, s0 = 0, t0 = last;
+  const loop = now => {
+    const dt = now - last; last = now;
+    if (dt < 45 && n < 300) n += 4; else if (dt > 60 && n > 8) n -= 8;   // keep the page responsive
+    sim.tick(n); sim.draw();
+    if (++frame % 12 === 0) { sim.read(); updateRead(); }
+    paint(); map.triggerRepaint();
+    if (now - t0 > 1000) { status(`Solver running · ${Math.round((sim.steps - s0) * 1000 / (now - t0))} steps/s · grid ${grid.NX}×${grid.NY} at ${DX} m`); s0 = sim.steps; t0 = now; }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+// ---------- forecast timeline (Open-Meteo snapshot in forecast.js) ----------
+let FC = window.FC, T = FC.time;
+const svg = $('chart');
+let fm = 0, fh = 0, manual = false, playT = null;
+const fval = (m, h) => { const M = FC.models[m], s = M.s[h], d = M.d[h]; if (s == null || d == null) return null; const est = M.g[h] == null; return {s, d, g: Math.max(est ? +(s * 1.4).toFixed(1) : M.g[h], s), est}; };
+const peak = m => T.reduce((b, _, h) => { const v = fval(m, h); return v && v.g > b[1] ? [h, v.g] : b; }, [0, -1])[0];
+const dayName = h => { const [y, mo, da] = T[h].slice(0, 10).split('-').map(Number); return 'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[new Date(Date.UTC(y, mo - 1, da)).getUTCDay()] + ' ' + da + ' Dec'; };
+const cmp = d => COMPASS[Math.round(d / 22.5) % 16];
+let gmax = 0;
+const setGmax = () => { gmax = Math.ceil(Math.max(...FC.models.flatMap((_, m) => T.map((_, h) => fval(m, h)?.g || 0))) / 5) * 5; };
+setGmax();
+const CL = 26, CR = 6;
+function drawChart() {
+  const W = svg.clientWidth, H = svg.clientHeight, t = 22, b = 20;
+  if (!W) return;
+  const x = h => CL + h / (T.length - 1) * (W - CL - CR), y = v => H - b - v / gmax * (H - t - b);
+  const line = (m, k) => { let p = '', pen = false; T.forEach((_, h) => { const v = fval(m, h); if (!v) { pen = false; return; } p += (pen ? 'L' : 'M') + x(h).toFixed(1) + ' ' + y(v[k]).toFixed(1); pen = true; }); return p; };
+  let o = '';
+  for (let v = 0; v <= gmax; v += 5) o += `<line x1="${CL}" x2="${W - CR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${CL - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let h = 0; h < T.length; h += 24) o += `<line x1="${x(h)}" x2="${x(h)}" y1="${t}" y2="${H - b}" stroke="var(--line)"/><text x="${x(h) + 3}" y="${H - 5}">${W < 340 ? dayName(h).split(' ')[1] : dayName(h).replace(' Dec', '')}</text>`;
+  FC.models.forEach((_, m) => { if (m !== fm) o += `<path d="${line(m, 'g')}" fill="none" stroke="var(--mute)" stroke-opacity=".35"/>`; });
+  o += `<path d="${line(fm, 's')}" fill="none" stroke="var(--ink)" stroke-width="1.8"/><path d="${line(fm, 'g')}" fill="none" stroke="var(--acc)" stroke-width="2.4"/>`;
+  for (let h = 3; h < T.length; h += 6) { const v = fval(fm, h); if (v) o += `<path d="M0 -6 L4 4 L0 2 L-4 4Z" transform="translate(${x(h).toFixed(1)} ${t - 11}) rotate(${v.d + 180})" fill="var(--ink)"/>`; }
+  o += `<line x1="${x(fh)}" x2="${x(fh)}" y1="${t - 20}" y2="${H - b}" stroke="var(--acc)" stroke-width="2"/>`;
+  svg.innerHTML = o;
+}
+function fcUI() {
+  $('hour').value = fh; $('model').value = fm;
+  const v = fval(fm, fh), M = FC.models[fm];
+  $('when').innerHTML = `${dayName(fh)}, ${T[fh].slice(11)} <small>${manual ? 'Manual settings below, not a forecast' : v ? `${M.name}: from ${v.d}° ${cmp(v.d)}, ${v.s} m/s mean, ${v.g} m/s gust${v.est ? ' (estimated 1.4× mean)' : ''}` : M.name + ' has no data for this hour'}</small>`;
+  $('tbl').tBodies[0].innerHTML = FC.models.map((N, m) => { const w = fval(m, fh); return `<tr data-m="${m}" class="${m === fm ? 'on' : ''}"><td>${N.name}</td>${w ? `<td>${w.d}° ${cmp(w.d)}</td><td>${w.s}</td><td>${w.g}${w.est ? '*' : ''}</td>` : '<td colspan="3">no data</td>'}</tr>`; }).join('');
+  drawChart();
+}
+function applyFc() { manual = false; const v = fval(fm, fh); if (v) { st.U = v.s; st.G = v.g; $('spd').value = v.s; $('gst').value = v.g; setDir(v.d); } fcUI(); }
+const setManual = () => { manual = true; fcUI(); };
+$('model').innerHTML = FC.models.map((M, m) => `<option value="${m}">${M.name}</option>`).join('');
+const fcNote = () => { $('fcnote').textContent = `Hourly 10 m wind at Hulhumalé from Open-Meteo (CC BY 4.0), Maldives time, ${FC.live ? 'loaded live at ' + FC.fetched : 'saved copy from ' + FC.fetched + ' (live forecast could not be loaded)'}. Teal: gust; dark: mean; grey: other models' gusts (m/s). Arrows point where the wind blows. * no gust from this model, estimated as 1.4× mean. Official forecasts come from MMS.`; };
+fcNote();
+$('model').addEventListener('change', e => { fm = +e.target.value; applyFc(); });
+$('hour').addEventListener('input', e => { fh = +e.target.value; applyFc(); });
+$('tbl').addEventListener('click', e => { const r = e.target.closest('tr[data-m]'); if (r) { fm = +r.dataset.m; applyFc(); } });
+const chartPick = e => { const r = svg.getBoundingClientRect(); fh = Math.max(0, Math.min(T.length - 1, Math.round((e.clientX - r.left - CL) / (r.width - CL - CR) * (T.length - 1)))); applyFc(); };
+svg.addEventListener('pointerdown', e => { svg.setPointerCapture(e.pointerId); chartPick(e); });
+svg.addEventListener('pointermove', e => { if (svg.hasPointerCapture(e.pointerId)) chartPick(e); });
+$('play').addEventListener('click', () => {
+  if (playT) { clearInterval(playT); playT = null; }
+  else { if (fh >= T.length - 1) fh = 0; playT = setInterval(() => { if (fh >= T.length - 1) { $('play').click(); return; } fh++; applyFc(); }, 1500); }
+  $('play').textContent = playT ? 'Pause' : 'Play'; $('play').setAttribute('aria-pressed', !!playT);
+});
+const chartRO = new ResizeObserver(drawChart); chartRO.observe(svg);
+fh = peak(fm); applyFc();
+// live forecast: same models and dates as the saved copy in forecast.js, which stays as the fallback
+(async () => {
+  try {
+    const ids = FC.models.map(M => M.id);
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=4.215&longitude=73.54&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=ms&timezone=Indian%2FMaldives&start_date=2026-12-08&end_date=2026-12-12&models=' + ids.join(',');
+    const r = await fetch(url, {signal: AbortSignal.timeout(15000)});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const h = (await r.json()).hourly;
+    if (!h || !Array.isArray(h.time) || h.time.length !== T.length) throw new Error('unexpected response');
+    const num = (a, dp) => (Array.isArray(a) ? a : []).map(x => typeof x === 'number' && isFinite(x) ? +x.toFixed(dp) : null);
+    const now = new Date(Date.now() + 5 * 3600e3);
+    FC = {live: true, fetched: now.toISOString().slice(0, 16).replace('T', ' '), time: h.time.map(String), models: FC.models.map(M => ({id: M.id, name: M.name, s: num(h['wind_speed_10m_' + M.id], 1), d: num(h['wind_direction_10m_' + M.id], 0), g: num(h['wind_gusts_10m_' + M.id], 1)}))};
+    T = FC.time; setGmax(); fcNote();
+    if (manual) fcUI(); else { if (!playT) fh = peak(fm); applyFc(); }
+  } catch (err) { console.warn('Live forecast unavailable, using saved copy:', err.message); }
+})();
+const intro = $('intro');
+if (intro.showModal) { intro.showModal(); $('introOk').addEventListener('click', () => intro.close()); }
+
+$('dir').addEventListener('input', e => { setDir(+e.target.value); setManual(); });
+const dial = $('dial');
+const dialMove = e => { const r = dial.getBoundingClientRect(); setDir(Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180 / Math.PI); setManual(); };
+dial.addEventListener('pointerdown', e => { dial.setPointerCapture(e.pointerId); dialMove(e); });
+dial.addEventListener('pointermove', e => { if (dial.hasPointerCapture(e.pointerId)) dialMove(e); });
+const num = (id, key) => $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 200) { st[key] = v; updateRead(); setManual(); } });
+num('spd', 'U'); num('gst', 'G');
+$('reset').addEventListener('click', () => { fh = peak(fm); applyFc(); });
+const mode = m => { st.mode = m; $('mGust').setAttribute('aria-pressed', m === 'gust'); $('mRatio').setAttribute('aria-pressed', m !== 'gust'); legend(); };
+$('mGust').addEventListener('click', () => mode('gust'));
+$('mRatio').addEventListener('click', () => mode('ratio'));
+start().catch(err => { status('Error: ' + err.message); console.error(err); });
+}
+</script>
+</body>
+</html>
