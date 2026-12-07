@@ -98,6 +98,13 @@ dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
 <h1>Street-level wind in Hulhumalé</h1>
 <p class="sub">Live 2D wind solver around 1,030 measured buildings, driven by hourly forecasts for 8–12 Dec 2026 from eight global weather models.</p>
 </div>
+<section>
+<h2>Units</h2>
+<div class="seg" role="group" aria-label="Speed units">
+<button type="button" id="uMph" aria-pressed="true">mph</button>
+<button type="button" id="uKmh" aria-pressed="false">km/h</button>
+</div>
+</section>
 <section class="fc">
 <label for="model">Weather model</label>
 <select id="model"></select>
@@ -120,8 +127,8 @@ dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
 </div>
 </section>
 <section class="nums">
-<label for="spd">Sustained, m/s<input type="number" id="spd" min="1" max="80" step="0.5" value="14"></label>
-<label for="gst">Gust, m/s<input type="number" id="gst" min="1" max="100" step="0.5" value="21"></label>
+<label for="spd">Sustained, <span class="ul">mph</span><input type="number" id="spd" min="1" max="400" step="1" value="31"></label>
+<label for="gst">Gust, <span class="ul">mph</span><input type="number" id="gst" min="1" max="400" step="1" value="47"></label>
 </section>
 <button class="btn" id="reset" type="button">Jump to this model's peak gust</button>
 <section>
@@ -146,7 +153,12 @@ dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
 {
 const $ = id => document.getElementById(id);
 const DX = 6, PAD = 40, SPONGE = 24, U0 = 0.08, SCALE = 2, NPART = 2600;
-const st = {dir: 65, U: 14, G: 21, mode: 'gust'};
+const st = {dir: 65, U: 14, G: 21, mode: 'gust', unit: 'mph'};
+// speeds are kept in m/s internally; only what is shown is converted
+const UNITS = {kmh: {k: 3.6, l: 'km/h', step: 20}, mph: {k: 2.236936, l: 'mph', step: 10}};
+try { if (UNITS[localStorage.getItem('windUnit')]) st.unit = localStorage.getItem('windUnit'); } catch (e) {}
+const uk = () => UNITS[st.unit].k, ul = () => UNITS[st.unit].l;
+const sp = v => Math.round(v * uk());
 const BANDS = [[6, '#2b6cb0', 'Light to fresh'], [10, '#48bb78', 'Strong, noticeable'], [15, '#ecc94b', 'Hard to use umbrellas'], [20, '#ed8936', 'Hard to walk, debris moves'], [25, '#e53e3e', 'Unsafe for anyone'], [1e9, '#702459', 'Dangerous, flying objects']];
 const COMPASS = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
 const lat0 = 4.215, lon0 = 73.54, kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110574;
@@ -161,7 +173,7 @@ function turbo(x) {
 function legend() {
   const L = $('legend');
   if (st.mode === 'gust') {
-    L.innerHTML = '<h2>Street-level gust, m/s</h2>' + BANDS.map((b, i) => `<div><i style="background:${b[1]}"></i><span>${i ? BANDS[i - 1][0] : 0}${b[0] < 1e8 ? '–' + b[0] : '+'}</span><span>${b[2]}</span></div>`).join('');
+    L.innerHTML = `<h2>Street-level gust, ${ul()}</h2>` + BANDS.map((b, i) => `<div><i style="background:${b[1]}"></i><span>${i ? sp(BANDS[i - 1][0]) : 0}${b[0] < 1e8 ? '–' + sp(b[0]) : '+'}</span><span>${b[2]}</span></div>`).join('');
   } else {
     L.innerHTML = '<h2>Time-mean speed ÷ open-sea wind</h2><div class="ramp" style="background:linear-gradient(90deg,' + Array.from({length: 11}, (_, i) => turbo(i / 10)).join(',') + ')"></div><div class="rampl"><span>0 sheltered</span><span>1.6+ speed-up</span></div><p class="foot" style="margin:4px 0 0">Green to yellow is about 1.0, the same as the open sea.</p>';
   }
@@ -319,7 +331,7 @@ function updateRead() {
   if (grid.solid[k]) html = 'Inside a building footprint.';
   else {
     const r = sim.vbuf[k * 4 + 2] / U0, s = r * st.U, g = r * st.G, b = BANDS[band(g)];
-    html = `<b>${s.toFixed(1)} m/s</b> mean, <b>${g.toFixed(1)} m/s</b> gust<br>${r.toFixed(2)}× the open-sea wind · ${b[2].toLowerCase()}`;
+    html = `<b>${sp(s)} ${ul()}</b> mean, <b>${sp(g)} ${ul()}</b> gust<br>${r.toFixed(2)}× the open-sea wind · ${b[2].toLowerCase()}`;
   }
   $('read').innerHTML = html;
   if (read.popup) read.popup.setHTML(html);
@@ -438,7 +450,7 @@ function drawChart() {
   const x = h => CL + h / (T.length - 1) * (W - CL - CR), y = v => H - b - v / gmax * (H - t - b);
   const line = (m, k) => { let p = '', pen = false; T.forEach((_, h) => { const v = fval(m, h); if (!v) { pen = false; return; } p += (pen ? 'L' : 'M') + x(h).toFixed(1) + ' ' + y(v[k]).toFixed(1); pen = true; }); return p; };
   let o = '';
-  for (let v = 0; v <= gmax; v += 5) o += `<line x1="${CL}" x2="${W - CR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${CL - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let dv = 0; dv <= gmax * uk(); dv += UNITS[st.unit].step) { const v = dv / uk(); o += `<line x1="${CL}" x2="${W - CR}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${CL - 4}" y="${y(v) + 4}" text-anchor="end">${dv}</text>`; }
   for (let h = 0; h < T.length; h += 24) o += `<line x1="${x(h)}" x2="${x(h)}" y1="${t}" y2="${H - b}" stroke="var(--line)"/><text x="${x(h) + 3}" y="${H - 5}">${W < 340 ? dayName(h).split(' ')[1] : dayName(h).replace(' Dec', '')}</text>`;
   FC.models.forEach((_, m) => { if (m !== fm) o += `<path d="${line(m, 'g')}" fill="none" stroke="var(--mute)" stroke-opacity=".35"/>`; });
   o += `<path d="${line(fm, 's')}" fill="none" stroke="var(--ink)" stroke-width="1.8"/><path d="${line(fm, 'g')}" fill="none" stroke="var(--acc)" stroke-width="2.4"/>`;
@@ -449,14 +461,14 @@ function drawChart() {
 function fcUI() {
   $('hour').value = fh; $('model').value = fm;
   const v = fval(fm, fh), M = FC.models[fm];
-  $('when').innerHTML = `${dayName(fh)}, ${T[fh].slice(11)} <small>${manual ? 'Manual settings below, not a forecast' : v ? `${M.name}: from ${v.d}° ${cmp(v.d)}, ${v.s} m/s mean, ${v.g} m/s gust${v.est ? ' (estimated 1.4× mean)' : ''}` : M.name + ' has no data for this hour'}</small>`;
-  $('tbl').tBodies[0].innerHTML = FC.models.map((N, m) => { const w = fval(m, fh); return `<tr data-m="${m}" class="${m === fm ? 'on' : ''}"><td>${N.name}</td>${w ? `<td>${w.d}° ${cmp(w.d)}</td><td>${w.s}</td><td>${w.g}${w.est ? '*' : ''}</td>` : '<td colspan="3">no data</td>'}</tr>`; }).join('');
+  $('when').innerHTML = `${dayName(fh)}, ${T[fh].slice(11)} <small>${manual ? 'Manual settings below, not a forecast' : v ? `${M.name}: from ${v.d}° ${cmp(v.d)}, ${sp(v.s)} ${ul()} mean, ${sp(v.g)} ${ul()} gust${v.est ? ' (estimated 1.4× mean)' : ''}` : M.name + ' has no data for this hour'}</small>`;
+  $('tbl').tBodies[0].innerHTML = FC.models.map((N, m) => { const w = fval(m, fh); return `<tr data-m="${m}" class="${m === fm ? 'on' : ''}"><td>${N.name}</td>${w ? `<td>${w.d}° ${cmp(w.d)}</td><td>${sp(w.s)}</td><td>${sp(w.g)}${w.est ? '*' : ''}</td>` : '<td colspan="3">no data</td>'}</tr>`; }).join('');
   drawChart();
 }
-function applyFc() { manual = false; const v = fval(fm, fh); if (v) { st.U = v.s; st.G = v.g; $('spd').value = v.s; $('gst').value = v.g; setDir(v.d); } fcUI(); }
+function applyFc() { manual = false; const v = fval(fm, fh); if (v) { st.U = v.s; st.G = v.g; $('spd').value = sp(v.s); $('gst').value = sp(v.g); setDir(v.d); } fcUI(); }
 const setManual = () => { manual = true; fcUI(); };
 $('model').innerHTML = FC.models.map((M, m) => `<option value="${m}">${M.name}</option>`).join('');
-const fcNote = () => { $('fcnote').textContent = `Hourly 10 m wind at Hulhumalé from Open-Meteo (CC BY 4.0), Maldives time, ${FC.live ? 'loaded live at ' + FC.fetched : 'saved copy from ' + FC.fetched + ' (live forecast could not be loaded)'}. Teal: gust; dark: mean; grey: other models' gusts (m/s). Arrows point where the wind blows. * no gust from this model, estimated as 1.4× mean. Official forecasts come from MMS.`; };
+const fcNote = () => { $('fcnote').textContent = `Hourly 10 m wind at Hulhumalé from Open-Meteo (CC BY 4.0), Maldives time, ${FC.live ? 'loaded live at ' + FC.fetched : 'saved copy from ' + FC.fetched + ' (live forecast could not be loaded)'}. Teal: gust; dark: mean; grey: other models' gusts (${ul()}). Arrows point where the wind blows. * no gust from this model, estimated as 1.4× mean. Official forecasts come from MMS.`; };
 fcNote();
 $('model').addEventListener('change', e => { fm = +e.target.value; applyFc(); });
 $('hour').addEventListener('input', e => { fh = +e.target.value; applyFc(); });
@@ -495,9 +507,19 @@ const dial = $('dial');
 const dialMove = e => { const r = dial.getBoundingClientRect(); setDir(Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180 / Math.PI); setManual(); };
 dial.addEventListener('pointerdown', e => { dial.setPointerCapture(e.pointerId); dialMove(e); });
 dial.addEventListener('pointermove', e => { if (dial.hasPointerCapture(e.pointerId)) dialMove(e); });
-const num = (id, key) => $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 200) { st[key] = v; updateRead(); setManual(); } });
+const num = (id, key) => $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 400) { st[key] = v / uk(); updateRead(); setManual(); } });
 num('spd', 'U'); num('gst', 'G');
 $('reset').addEventListener('click', () => { fh = peak(fm); applyFc(); });
+const setUnit = u => {
+  st.unit = u; try { localStorage.setItem('windUnit', u); } catch (e) {}
+  $('uKmh').setAttribute('aria-pressed', u === 'kmh'); $('uMph').setAttribute('aria-pressed', u === 'mph');
+  document.querySelectorAll('.ul').forEach(el => { el.textContent = ul(); });
+  $('spd').value = sp(st.U); $('gst').value = sp(st.G);
+  legend(); fcNote(); fcUI(); updateRead();
+};
+$('uKmh').addEventListener('click', () => setUnit('kmh'));
+$('uMph').addEventListener('click', () => setUnit('mph'));
+setUnit(st.unit);
 const mode = m => { st.mode = m; $('mGust').setAttribute('aria-pressed', m === 'gust'); $('mRatio').setAttribute('aria-pressed', m !== 'gust'); legend(); };
 $('mGust').addEventListener('click', () => mode('gust'));
 $('mRatio').addEventListener('click', () => mode('ratio'));
