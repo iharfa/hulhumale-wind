@@ -130,8 +130,8 @@ dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
 <div class="dirrow">
 <svg id="dial" viewBox="-60 -60 120 120" role="img" aria-label="Wind direction dial">
 <circle r="52" fill="var(--chip)" stroke="var(--line)"/>
-<text y="-40" text-anchor="middle" dominant-baseline="middle">N</text><text x="41" text-anchor="middle" dominant-baseline="middle">E</text><text y="41" text-anchor="middle" dominant-baseline="middle">S</text><text x="-41" text-anchor="middle" dominant-baseline="middle">W</text>
-<g id="arrow"><line x1="0" y1="-34" x2="0" y2="26" stroke="var(--acc)" stroke-width="5" stroke-linecap="round"/><path d="M0 36 L-10 20 L10 20Z" fill="var(--acc)"/><circle cy="-34" r="5" fill="var(--acc)"/></g>
+<g id="rose"><text y="-40" text-anchor="middle" dominant-baseline="middle">N</text><text x="41" text-anchor="middle" dominant-baseline="middle">E</text><text y="41" text-anchor="middle" dominant-baseline="middle">S</text><text x="-41" text-anchor="middle" dominant-baseline="middle">W</text>
+<g id="arrow"><line x1="0" y1="-34" x2="0" y2="26" stroke="var(--acc)" stroke-width="5" stroke-linecap="round"/><path d="M0 36 L-10 20 L10 20Z" fill="var(--acc)"/><circle cy="-34" r="5" fill="var(--acc)"/></g></g>
 </svg>
 <div><div class="big" id="dirtxt">65° <small>ENE</small></div>
 <input type="range" id="dir" min="0" max="360" step="1" value="65" aria-label="Wind direction, degrees from"></div>
@@ -339,7 +339,7 @@ function makeSim(NX, NY, solid) {
 }
 
 // ---------- page ----------
-let grid = null, read = null;
+let grid = null, read = null, brg = -20;  // brg: map bearing, so the dial turns with the map
 // power law from the 10 m forecast; floors at ~3 m each
 const FLOORS = [[0, 10], [10, 30], [15, 45], [25, 75]];
 function aloft() {
@@ -419,6 +419,8 @@ async function start() {
     style: {version: 8, sources: {}, layers: [{id: 'sea', type: 'background', paint: {'background-color': '#0b3b47'}}]}
   });
   map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'top-right');
+  const rot = () => { brg = map.getBearing(); $('rose').setAttribute('transform', `rotate(${-brg})`); };
+  map.on('rotate', rot); rot();
   const [geo] = await Promise.all([loadGeo(), new Promise(r => map.on('load', r))]);
   status('Building the wind grid…');
   grid = rasterise(geo);
@@ -527,7 +529,7 @@ if (intro.showModal) { intro.showModal(); $('introOk').addEventListener('click',
 
 $('dir').addEventListener('input', e => { setDir(+e.target.value); setManual(); });
 const dial = $('dial');
-const dialMove = e => { const r = dial.getBoundingClientRect(); setDir(Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180 / Math.PI); setManual(); };
+const dialMove = e => { const r = dial.getBoundingClientRect(); setDir(Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180 / Math.PI + brg); setManual(); };
 dial.addEventListener('pointerdown', e => { dial.setPointerCapture(e.pointerId); dialMove(e); });
 dial.addEventListener('pointermove', e => { if (dial.hasPointerCapture(e.pointerId)) dialMove(e); });
 const num = (id, key) => $(id).addEventListener('input', e => { const v = parseFloat(e.target.value); if (v > 0 && v < 400) { st[key] = v / uk(); updateRead(); setManual(); } });
