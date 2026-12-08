@@ -121,17 +121,17 @@ dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
 <body>
 <dialog id="intro" aria-labelledby="introT">
 <h2 id="introT">This is a simulation</h2>
-<p>This tool simulates how storm winds forecast for 8–12 December 2026 may move through Hulhumalé's streets, so that people can prepare for weather impacts.</p>
-<p>All areas will be impacted. How severe it is may depend on where you live: open edges, corners and gaps between buildings can be much windier than sheltered spots.</p>
-<p>It is a simplified model, not an official warning. Forecasts change; follow the Maldives Meteorological Service and NDMA.</p>
+<p>It shows how the storm winds forecast for 8–12 December 2026 may move through Hulhumalé's streets, to help people prepare.</p>
+<p>Every area will be hit. Open edges, corners and gaps between buildings can be much windier than sheltered spots.</p>
+<p>It is a simplified model, not an official warning. Forecasts change: follow the Maldives Meteorological Service and NDMA.</p>
+<p class="runat"></p>
 <details class="lim"><summary>Limitations of this simulation</summary><ul>
-<li>It is a flat, street-level slice. Wind cannot pass over roofs, so channelling between blocks is overstated and sheltered spots may look calmer than they are.</li>
-<li>Tall towers push faster wind from above down to the street at their base and corners. This model cannot show that, so gusts around tall buildings may be worse than shown.</li>
-<li>Building heights are only drawn on the map; they do not change the street-level wind.</li>
-<li>The weather models see Hulhumalé as a speck in a grid 9–25 km wide. They miss local squalls and thunderstorm gusts, and the wind can change direction quickly.</li>
-<li>Trees, walls, fences, cars and lanes narrower than about 12 m are not represented. Rain, waves, storm surge and flying debris are not modelled.</li>
-<li>Wind at upper floors is a rule-of-thumb estimate, not a simulation.</li>
-<li>The results have not been checked against wind measured on the island.</li>
+<li>Flat street-level slice: wind can't pass over roofs, so channelling between blocks is overstated and sheltered spots may look calmer than they are.</li>
+<li>Tall towers drag faster wind down to their base and corners. That isn't shown, so gusts there may be worse. Building heights are drawn but don't change the street wind.</li>
+<li>Weather models see Hulhumalé as one cell 9–25 km wide and miss local squalls, thunderstorm gusts and sudden direction changes.</li>
+<li>Not modelled: trees, walls, fences, cars, lanes under about 12 m, rain, waves, storm surge and flying debris.</li>
+<li>Upper-floor wind is a rule-of-thumb estimate.</li>
+<li>Not checked against wind measured on the island.</li>
 </ul></details>
 <div class="contacts"><p><b>For the latest official updates, follow:</b></p><ul>
 <li><b>Maldives Meteorological Service</b>: <a href="https://www.meteorology.gov.mv/" target="_blank" rel="noopener">meteorology.gov.mv</a> · <a href="https://x.com/MetMaldives" target="_blank" rel="noopener">X @MetMaldives</a></li>
@@ -149,6 +149,7 @@ dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
 <div>
 <h1>Hulhumale' Storm Wind Impact Simulations</h1>
 <p class="sub">Live 2D wind solver around 1,030 measured buildings, driven by hourly forecasts for 8–12 Dec 2026 from eight global weather models.</p>
+<p class="sub runat"></p>
 </div>
 <section>
 <h2>Units</h2>
@@ -205,8 +206,7 @@ dialog .btn{width:100%;background:var(--ink);color:var(--bg);border:0}
 </section>
 <section class="read" id="read">Click anywhere on the map to read the local wind speed and gust.</section>
 <section class="warn">
-<p><b>Screening only.</b> This is a 2D street-level slice: air cannot pass over roofs, so channelling between blocks is overstated and wakes run long; shelter deep inside the blocks is probably overstated too. A weak pull toward the open-sea wind stands in for air mixing down from above the roofs, and the domain edges relax to it. Building heights are only drawn on the map; they do not change the street-level wind, and the extra gusts tall towers drag down to their base and corners are not shown.</p>
-<p>Not for structural design. Follow the Maldives Meteorological Service and NDMA for warnings and safety decisions.</p>
+<p><b>Screening only, not for structural design.</b> A 2D street-level slice: channelling between blocks and shelter inside them are both overstated, and gusts tall towers drag down to street level are not shown. Follow the Maldives Meteorological Service and NDMA for warnings and safety decisions.</p>
 </section>
 <p class="foot">The wind simulation runs on your device, with buildings as solid walls. Colours show the average wind over the last few seconds. Street gust = how much each spot speeds up or shelters the wind × the forecast gust.</p>
 </aside>
@@ -512,6 +512,7 @@ async function start() {
 
 // ---------- forecast timeline (Open-Meteo snapshot in forecast.js) ----------
 let FC = window.FC, T = FC.time;
+document.querySelectorAll('.runat').forEach(e => e.textContent = 'Simulations last run with the forecast of ' + FC.fetched + '.');
 const svg = $('chart');
 let fm = 0, fh = 0, manual = false, playT = null;
 const fval = (m, h) => { const M = FC.models[m], s = M.s[h], d = M.d[h]; if (s == null || d == null) return null; const est = M.g[h] == null; return {s, d, g: Math.max(est ? +(s * 1.4).toFixed(1) : M.g[h], s), est}; };
